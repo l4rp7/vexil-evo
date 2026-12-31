@@ -3,10 +3,11 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "epistemic-evo-mesh"
-version = "0.1.0"
-description = "Disagreement-aware evolutionary discovery loop with a Federated Scientific Delta Mesh and MCP connectors."
+name = "vexil-evo"
+version = "0.2.0"
+description = "Empirical hypothesis-search & falsification MCP companion for Vexil: K-Oracle Randomized Prior Networks, MAP-Elites, and live literature delta feeds."
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
@@ -17,8 +18,8 @@ torch = ["torch>=2.1"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-epistemic-mcp = "epistemic_evo_mesh.mcp_server:main"
-epistemic-bench = "epistemic_evo_mesh.peptide_domain:run_cli"
+vexil-evo-mcp = "vexil_evo.mcp_server:main"
+vexil-evo-bench = "vexil_evo.peptide_domain:run_cli"
 
 [tool.setuptools.packages.find]
 where = ["src"]

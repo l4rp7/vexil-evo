@@ -95,6 +95,8 @@ def biophysical_ground_truth(seq: str) -> float:
 
 
 def mutate_peptide(seq: str, rng: np.random.Generator, n_muts: int = 2) -> str:
+    if not seq:
+        raise ValueError("Cannot mutate an empty peptide sequence.")
     chars = list(seq)
     for _ in range(n_muts):
         idx = int(rng.integers(0, len(chars)))

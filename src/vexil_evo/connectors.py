@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import urllib.parse
 import urllib.request
@@ -13,10 +12,7 @@ from typing import List, Tuple
 from .core import DeltaRecord, OutcomeStatus
 from .embeddings import EmbeddingProvider, default_embedder
 
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; Google-Agent; "
-    "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
-)
+USER_AGENT = "vexil-evo/0.2.0 (+https://github.com/l4rp7/vexil-evo)"
 
 NULL_KEYWORDS = (
     "null result",
@@ -63,7 +59,7 @@ class ArxivDeltaConnector:
                 "search_query": query,
                 "sortBy": "submittedDate",
                 "sortOrder": "descending",
-                "max_results": max_results,
+                "max_results": max(1, min(50, int(max_results))),
             }
         )
         xml_text = _http_get(f"{self.BASE_URL}?{params}")
@@ -98,7 +94,7 @@ class BiorxivDeltaConnector:
         url = f"https://api.biorxiv.org/details/biorxiv/{start.isoformat()}/{end.isoformat()}/0"
         data = json.loads(_http_get(url))
         records: List[DeltaRecord] = []
-        for item in data.get("collection", [])[:max_results]:
+        for item in data.get("collection", [])[:max(1, min(50, int(max_results)))]:
             title = item.get("title", "")
             abstract = item.get("abstract", "")
             doi = item.get("doi", "")
@@ -124,11 +120,11 @@ class OpenAlexDeltaConnector:
 
     def fetch(self, search: str = "protein design", max_results: int = 5, dim: int = 6) -> List[DeltaRecord]:
         params = urllib.parse.urlencode(
-            {"search": search, "sort": "publication_date:desc", "per-page": max_results}
+            {"search": search, "sort": "publication_date:desc", "per-page": max(1, min(50, int(max_results)))}
         )
         data = json.loads(_http_get(f"{self.BASE_URL}?{params}"))
         records: List[DeltaRecord] = []
-        for work in data.get("results", [])[:max_results]:
+        for work in data.get("results", [])[:max(1, min(50, int(max_results)))]:
             title = work.get("title") or ""
             doi = work.get("doi") or work.get("id") or "openalex://unknown"
             status, score = _infer_status_and_score(title)

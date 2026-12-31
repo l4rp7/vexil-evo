@@ -71,6 +71,14 @@ class FederatedDeltaMesh:
         prior_prediction: Optional[float] = None,
         contradiction_threshold: float = 0.25,
     ) -> bool:
+        if not record.features:
+            raise ValueError("DeltaRecord.features must be non-empty.")
+        if not all(math.isfinite(v) for v in record.features) or not math.isfinite(record.outcome_value):
+            raise ValueError("DeltaRecord features and outcome_value must be finite numbers.")
+        if record.outcome_status not in ("CONFIRMED", "NULL_RESULT", "REFUTED"):
+            raise ValueError(f"Invalid outcome_status: {record.outcome_status}")
+        if prior_prediction is not None and not math.isfinite(prior_prediction):
+            raise ValueError("prior_prediction must be finite.")
         h = record.hypothesis_hash
         is_new = h not in self._records
         self._records[h] = record
@@ -172,12 +180,12 @@ class _NumpyPriorMLP:
             dW1 = x.T @ dh1 + 1e-4 * self.W1
             db1 = dh1.sum(axis=0)
 
-            self.W3 -= self.lr * dW3
-            self.b3 -= self.lr * db3
-            self.W2 -= self.lr * dW2
-            self.b2 -= self.lr * db2
-            self.W1 -= self.lr * dW1
-            self.b1 -= self.lr * db1
+            self.W3 -= self.lr * np.clip(dW3, -10.0, 10.0)
+            self.b3 -= self.lr * np.clip(db3, -10.0, 10.0)
+            self.W2 -= self.lr * np.clip(dW2, -10.0, 10.0)
+            self.b2 -= self.lr * np.clip(db2, -10.0, 10.0)
+            self.W1 -= self.lr * np.clip(dW1, -10.0, 10.0)
+            self.b1 -= self.lr * np.clip(db1, -10.0, 10.0)
         return loss
 
 
@@ -243,12 +251,21 @@ class EpistemicOracleCommittee:
             ]
 
     def predict(self, x_np: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        arr = np.asarray(x_np, dtype=np.float32)
+        if arr.ndim == 1:
+            arr = arr[None, :]
+        if arr.ndim != 2 or arr.shape[1] != self.in_dim:
+            raise ValueError(f"Expected input shape (N, {self.in_dim}), got {arr.shape}")
+        if not np.all(np.isfinite(arr)):
+            raise ValueError("Input features contain NaN or Inf.")
         if HAS_TORCH:
+            for m in self.oracles:
+                m.eval()
             with torch.no_grad():
-                xt = torch.tensor(x_np, dtype=torch.float32)
+                xt = torch.tensor(arr, dtype=torch.float32)
                 preds = torch.stack([m(xt) for m in self.oracles], dim=0).numpy()
         else:
-            preds = np.stack([m.predict(x_np) for m in self.oracles], axis=0)
+            preds = np.stack([m.predict(arr) for m in self.oracles], axis=0)
         return preds.mean(axis=0), preds.std(axis=0)
 
     def set_annealed_gamma(
@@ -329,9 +346,13 @@ class MAPElitesArchive:
         self.cells: Dict[Tuple[int, int], Candidate] = {}
 
     def niche(self, features: Tuple[float, ...]) -> Tuple[int, int]:
+        if not features:
+            return (0, 0)
         span = max(1e-6, self.hi - self.lo)
-        b0 = max(0, min(self.grid_bins - 1, int((features[0] - self.lo) / span * self.grid_bins)))
-        b1 = max(0, min(self.grid_bins - 1, int((features[1] - self.lo) / span * self.grid_bins)))
+        f0 = features[0]
+        f1 = features[1] if len(features) > 1 else 0.0
+        b0 = max(0, min(self.grid_bins - 1, int((f0 - self.lo) / span * self.grid_bins)))
+        b1 = max(0, min(self.grid_bins - 1, int((f1 - self.lo) / span * self.grid_bins)))
         return (b0, b1)
 
     def try_add(self, cand: Candidate) -> bool:
@@ -356,7 +377,7 @@ class MAPElitesArchive:
         )
         return self.try_add(cand)
 
-    def rescore(self, committee: EpistemicOracleCommittee) -> None:
+    def rescore(self, committee: EpistemicOracleCommittee, classify_fn=None) -> None:
         if not self.cells:
             return
         unverified_keys = [k for k, c in self.cells.items() if not c.verified]
@@ -373,7 +394,7 @@ class MAPElitesArchive:
                 j_lab=float(scores["j_lab"][i]),
                 mu=float(scores["mu"][i]),
                 sigma_ep=float(scores["sigma_ep"][i]),
-                regime=c.regime,
+                regime=classify_fn(float(scores["mu"][i]), float(scores["sigma_ep"][i])) if classify_fn else c.regime,
                 payload=c.payload,
                 verified=False,
             )
@@ -437,7 +458,11 @@ class EpistemicEvaluator:
         if regime == "CONSENSUS_WINNER":
             self.archive.try_add(cand)
         elif regime in ("FRONTIER_FALSIFY", "BLIND_SPOT"):
-            self.falsification_queue.append(cand)
+            if not any(existing.features == cand.features for existing in self.falsification_queue):
+                self.falsification_queue.append(cand)
+                if len(self.falsification_queue) > 512:
+                    self.falsification_queue.sort(key=lambda c: c.j_lab, reverse=True)
+                    self.falsification_queue = self.falsification_queue[:512]
             if regime == "BLIND_SPOT":
                 self.archive.try_add(cand)
 

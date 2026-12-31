@@ -18,14 +18,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from epistemic_evo_mesh.core import (
+from vexil_evo.core import (
     DeltaRecord,
     EpistemicEvaluator,
     EpistemicOracleCommittee,
     FederatedDeltaMesh,
     MAPElitesArchive,
 )
-from epistemic_evo_mesh.peptide_domain import (
+from vexil_evo.peptide_domain import (
     PeptideFeaturizer,
     biophysical_ground_truth,
     mutate_peptide,

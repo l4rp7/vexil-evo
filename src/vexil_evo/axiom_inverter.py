@@ -21,12 +21,9 @@ from typing import List, Sequence
 import numpy as np
 
 from .core import ContradictionEvent
-from .peptide_domain import KD_SCALE, PeptideFeaturizer
+from .peptide_domain import AMINO_ACIDS, KD_SCALE, PeptideFeaturizer
 
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; Google-Agent; "
-    "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
-)
+USER_AGENT = "vexil-evo/0.2.0 (+https://github.com/l4rp7/vexil-evo)"
 
 DEFAULT_PEPTIDE_AXIOMS = (
     "Higher average hydrophobicity monotonically increases membrane-binding potency.",
@@ -68,6 +65,9 @@ class AxiomInversionEngine:
         failed_sequence: str,
         n_proposals: int = 4,
     ) -> InvertedProposal:
+        n_proposals = max(1, min(32, int(n_proposals)))
+        if not failed_sequence or not failed_sequence.strip():
+            failed_sequence = "KLLKLLKKLLKLLKKA"
         if self.api_key:
             try:
                 return self._invert_via_gemini(contradiction, failed_sequence, n_proposals)
@@ -109,7 +109,13 @@ class AxiomInversionEngine:
             raw = json.loads(resp.read().decode("utf-8"))
         text = raw["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(text)
-        seqs = [s.strip().upper() for s in parsed.get("mutated_sequences", []) if s.strip()]
+        valid_aa = set(AMINO_ACIDS)
+        seqs = [
+            "".join(ch for ch in s.strip().upper() if ch in valid_aa)
+            for s in parsed.get("mutated_sequences", [])
+            if isinstance(s, str) and s.strip()
+        ]
+        seqs = [s for s in seqs if len(s) >= 4]
         if not seqs:
             raise ValueError("Empty sequences from LLM")
         return InvertedProposal(

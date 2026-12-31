@@ -23,9 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from epistemic_evo_mesh.axiom_inverter import AxiomInversionEngine
-from epistemic_evo_mesh.core import ContradictionEvent, DeltaRecord, EpistemicOracleCommittee
-from epistemic_evo_mesh.peptide_domain import PeptideFeaturizer, biophysical_ground_truth
+from vexil_evo.axiom_inverter import AxiomInversionEngine
+from vexil_evo.core import ContradictionEvent, DeltaRecord, EpistemicOracleCommittee
+from vexil_evo.peptide_domain import PeptideFeaturizer, biophysical_ground_truth
 
 
 def rpc_call(proc: subprocess.Popen, req_id: int, method: str, params: dict | None = None) -> dict:
@@ -42,7 +42,7 @@ def main() -> None:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "src")
     proc = subprocess.Popen(
-        [sys.executable, "-m", "epistemic_evo_mesh.mcp_server"],
+        [sys.executable, "-m", "vexil_evo.mcp_server"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

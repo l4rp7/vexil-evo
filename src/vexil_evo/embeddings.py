@@ -21,10 +21,7 @@ from typing import Protocol, Sequence, Tuple
 
 import numpy as np
 
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; Google-Agent; "
-    "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
-)
+USER_AGENT = "vexil-evo/0.2.0 (+https://github.com/l4rp7/vexil-evo)"
 
 
 class EmbeddingProvider(Protocol):
