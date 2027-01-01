@@ -75,3 +75,14 @@ metrics = evaluate("path/to/candidate_program.py")
 
 ## License
 MIT ([`LICENSE`](LICENSE))
+
+---
+
+## Vexil Ecosystem
+
+`vexil-evo` is the empirical discovery companion to the **Vexil (`.vxl`)** scientific & systems programming language:
+
+| Project | Role | Links |
+| :--- | :--- | :--- |
+| **[Vexil (`.vxl`)](https://github.com/l4rp7/vexil)** (`v4.4.3`) | Core zero-dependency Rust programming language, C11/WASI compiler, formal verification kernel (`vexil-kernel-1.2`), and `vexil mcp` server | [GitHub](https://github.com/l4rp7/vexil) · [Docs](https://l4rp7.github.io/vexil/) · [crates.io](https://crates.io/crates/vexil_cli) |
+| **[Verified Science Proofs](https://github.com/l4rp7/verified-science-proofs)** | Machine-checked Lean 4 + Vexil proof bundles and tamper-evident preprints across 9 scientific domains | [GitHub](https://github.com/l4rp7/verified-science-proofs) |

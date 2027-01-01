@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.l4rp7/vexil-evo",
+  "title": "Vexil-Evo Empirical Discovery MCP",
+  "description": "Empirical hypothesis-search & falsification MCP companion for the Vexil language (l4rp7/vexil).",
+  "repository": {
+    "url": "https://github.com/l4rp7/vexil-evo",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/l4rp7/vexil-evo/releases/download/v0.2.0/vexil-evo.mcpb",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

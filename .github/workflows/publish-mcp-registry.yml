@@ -1,0 +1,106 @@
+name: Publish to MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.2.0)"
+        required: true
+        default: "v0.2.0"
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+      TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Build and upload MCPB bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          mkdir -p mcpb_stage/server
+          cp -r src/vexil_evo mcpb_stage/server/vexil_evo
+          cat > mcpb_stage/server/run_mcp.py <<'PYRUN'
+          import os, sys
+          sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+          from vexil_evo.mcp_server import main
+          if __name__ == "__main__":
+              main()
+          PYRUN
+          cat > mcpb_stage/manifest.json <<EOF
+          {
+            "manifest_version": "0.3",
+            "name": "vexil-evo",
+            "display_name": "Vexil-Evo Empirical Discovery MCP",
+            "version": "${VERSION}",
+            "description": "Empirical hypothesis-search & falsification MCP companion for the Vexil language (l4rp7/vexil).",
+            "author": {
+              "name": "Shlok Bendkule",
+              "url": "https://github.com/l4rp7"
+            },
+            "repository": {
+              "type": "git",
+              "url": "https://github.com/l4rp7/vexil-evo"
+            },
+            "homepage": "https://github.com/l4rp7/vexil",
+            "license": "MIT",
+            "server": {
+              "type": "python",
+              "entry_point": "server/run_mcp.py",
+              "mcp_config": {
+                "command": "python3",
+                "args": ["\${__dirname}/server/run_mcp.py"]
+              }
+            }
+          }
+          EOF
+          (cd mcpb_stage && zip -r ../vexil-evo.mcpb manifest.json server)
+          SHA="$(sha256sum vexil-evo.mcpb | awk '{print $1}')"
+          if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" vexil-evo.mcpb --repo "${{ github.repository }}" --title "$TAG" --notes "Vexil-Evo ${TAG} — Empirical hypothesis-search & falsification MCP companion for Vexil (https://github.com/l4rp7/vexil)."
+          else
+            gh release upload "$TAG" vexil-evo.mcpb --repo "${{ github.repository }}" --clobber
+          fi
+          jq --arg v "$VERSION" \
+             --arg id "https://github.com/${{ github.repository }}/releases/download/${TAG}/vexil-evo.mcpb" \
+             --arg sha "$SHA" \
+             '.version = $v | .packages[0].identifier = $id | .packages[0].fileSha256 = $sha' \
+             server.json > server.tmp && mv server.tmp server.json
+          cat server.json
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        run: ./mcp-publisher publish
